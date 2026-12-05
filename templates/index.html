@@ -39,16 +39,17 @@
     <!-- Custom CSS -->
     <link rel="stylesheet" href="/static/css/styles.css">
 </head>
-<body class="h-full antialiased flex flex-col font-sans selection:bg-brand-red selection:text-white bg-black" x-data="catalogApp">
+<body class="h-full antialiased flex flex-col font-sans selection:bg-brand-red selection:text-white bg-black overflow-x-hidden" x-data="catalogApp">
 
-    <!-- BARRA SUPERIOR / HEADER -->
-    <header class="bg-neutral-950 border-b border-neutral-800 sticky top-0 z-30 shadow-2xl">
-        <div class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16 sm:h-20 gap-3 lg:gap-6">
+    <!-- BARRA SUPERIOR / HEADER (2 filas compactas sin desborde horizontal) -->
+    <header class="bg-neutral-950 border-b border-neutral-800 sticky top-0 z-30 shadow-2xl w-full">
+        <!-- FILA 1: Marca + Navegación Principal + Nuevo Producto / Salir -->
+        <div class="max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
                 
-                <!-- Logo & Nombre de la empresa (Expandido a la izquierda) -->
-                <div class="flex items-center space-x-3.5 cursor-pointer group flex-shrink-0 min-w-0" @click="showSettingsModal = true">
-                    <div class="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden border-2 border-brand-gold bg-black flex-shrink-0 shadow-lg group-hover:scale-105 transition-all-200">
+                <!-- Logo & Nombre de la empresa -->
+                <div class="flex items-center space-x-2.5 cursor-pointer group flex-shrink-0 min-w-0" @click="showSettingsModal = true">
+                    <div class="relative w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-brand-gold bg-black flex-shrink-0 shadow-lg group-hover:scale-105 transition-all-200">
                         <template x-if="settings.logo_path">
                             <img :src="'/' + settings.logo_path + '?t=' + Date.now()" alt="Logo" class="w-full h-full object-cover">
                         </template>
@@ -58,146 +59,158 @@
                     </div>
                     <div class="min-w-0 flex flex-col justify-center">
                         <div class="flex items-center space-x-2">
-                            <h1 class="text-base sm:text-xl lg:text-2xl font-black tracking-wider text-white uppercase whitespace-nowrap" x-text="settings.business_name || 'BEBIDAS 25 DE MAYO'"></h1>
-                            <span class="bg-brand-red text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-widest hidden sm:inline-block shadow-sm">Catálogo</span>
+                            <h1 class="text-sm sm:text-base lg:text-lg font-black tracking-wider text-white uppercase whitespace-nowrap" x-text="settings.business_name || 'BEBIDAS 25 DE MAYO'"></h1>
+                            <span class="bg-brand-red text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-full uppercase tracking-widest hidden sm:inline-block shadow-sm">Catálogo</span>
                         </div>
-                        <p class="text-xs sm:text-sm text-brand-gold font-medium tracking-wide whitespace-nowrap" x-text="settings.banner_phrase || 'Para tu negocio y para vos'"></p>
+                        <p class="text-[11px] text-brand-gold font-medium tracking-wide whitespace-nowrap truncate max-w-[200px] sm:max-w-none" x-text="settings.banner_phrase || 'Para tu negocio y para vos'"></p>
                     </div>
                 </div>
 
                 <!-- PESTAÑAS PRINCIPALES DE NAVEGACIÓN -->
-                <div class="hidden md:flex items-center bg-neutral-900 p-1 rounded-xl border border-neutral-800 flex-shrink-0 space-x-1">
+                <nav class="hidden md:flex flex-wrap items-center bg-neutral-900 p-1 rounded-xl border border-neutral-800 gap-1">
                     <button 
                         @click="currentView = 'products'"
                         :class="currentView === 'products' ? 'bg-neutral-800 text-brand-gold font-bold shadow' : 'text-slate-400 hover:text-white'"
-                        class="px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200"
+                        class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200 whitespace-nowrap"
                     >
-                        <i data-lucide="package" class="w-4 h-4"></i>
+                        <i data-lucide="package" class="w-3.5 h-3.5"></i>
                         <span>Productos</span>
                         <span class="text-[10px] opacity-75" x-text="'(' + totalProductsCount + ')'"></span>
                     </button>
                     <button 
                         @click="currentView = 'sales'; fetchSales(); fetchSalesSummary()"
                         :class="currentView === 'sales' ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800/80 font-bold shadow-lg' : 'text-slate-400 hover:text-emerald-400'"
-                        class="px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200"
+                        class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200 whitespace-nowrap"
                     >
-                        <i data-lucide="shopping-cart" class="w-4 h-4 text-emerald-400"></i>
+                        <i data-lucide="shopping-cart" class="w-3.5 h-3.5 text-emerald-400"></i>
                         <span>Punto de Venta</span>
                         <span x-show="cartTotalItems > 0" class="bg-emerald-500 text-black text-[10px] font-black px-1.5 py-0.2 rounded-full" x-text="cartTotalItems"></span>
                     </button>
                     <button 
                         @click="currentView = 'categories'"
                         :class="currentView === 'categories' ? 'bg-neutral-800 text-brand-gold font-bold shadow' : 'text-slate-400 hover:text-white'"
-                        class="px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200"
+                        class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200 whitespace-nowrap"
                     >
-                        <i data-lucide="tags" class="w-4 h-4"></i>
+                        <i data-lucide="tags" class="w-3.5 h-3.5"></i>
                         <span>Categorías</span>
                         <span class="text-[10px] opacity-75" x-text="'(' + totalCategoriesCount + ')'"></span>
                     </button>
                     <a 
                         href="/" 
                         target="_blank"
-                        class="px-3.5 py-2 rounded-lg text-xs font-bold flex items-center space-x-1.5 bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition-all-200"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5 bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition-all-200 whitespace-nowrap"
                         title="Abrir tienda web pública para clientes"
                     >
-                        <i data-lucide="store" class="w-4 h-4 text-amber-400"></i>
+                        <i data-lucide="store" class="w-3.5 h-3.5 text-amber-400"></i>
                         <span>Tienda Online ↗</span>
                     </a>
                     <a 
                         href="/difusion" 
-                        class="px-3.5 py-2 rounded-lg text-xs font-bold flex items-center space-x-1.5 bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 hover:bg-emerald-500/25 transition-all-200"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5 bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 hover:bg-emerald-500/25 transition-all-200 whitespace-nowrap"
                         title="Abrir Automatizador de Difusión de WhatsApp Web"
                     >
-                        <i data-lucide="send" class="w-4 h-4 text-emerald-400"></i>
+                        <i data-lucide="send" class="w-3.5 h-3.5 text-emerald-400"></i>
                         <span>Difusión WhatsApp</span>
                     </a>
-                </div>
+                </nav>
 
-                <!-- Botones de Acción y Exportación PDF -->
-                <div class="flex items-center space-x-2 sm:space-x-3 flex-shrink-0">
-                    
-                    <!-- Botón Exportar PDF Minorista (Portada + Índice + 12 fotos por pág) -->
-                    <div class="relative flex items-center bg-brand-red hover:bg-brand-redDark text-white rounded-lg shadow-lg transition-all-200">
-                        <button @click="exportPdf('minorista', true)" class="flex items-center space-x-1.5 px-3 py-2 text-xs sm:text-sm font-bold tracking-wide">
-                            <i data-lucide="file-down" class="w-4 h-4 text-brand-gold"></i>
-                            <span>PDF Minorista</span>
-                        </button>
-                        <button @click="exportPdf('minorista', false)" title="Previsualizar PDF Minorista" class="px-2 py-2 border-l border-red-800 hover:bg-red-900 rounded-r-lg">
-                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
-                        </button>
-                    </div>
-
-                    <!-- Botón Exportar PDF Combinado (Mayorista + Minorista con Doble Precio) -->
-                    <div class="relative flex items-center bg-gradient-to-r from-red-700 to-amber-600 hover:from-red-600 hover:to-amber-500 text-white rounded-lg shadow-lg transition-all-200">
-                        <button @click="exportPdf('combinado', true)" class="flex items-center space-x-1.5 px-3 py-2 text-xs sm:text-sm font-bold tracking-wide" title="Descargar Catálogo con Doble Precio (Mayorista + Minorista)">
-                            <i data-lucide="layers" class="w-4 h-4 text-amber-200"></i>
-                            <span>PDF Combinado</span>
-                        </button>
-                        <button @click="exportPdf('combinado', false)" title="Previsualizar Catálogo Combinado" class="px-2 py-2 border-l border-amber-700/60 hover:bg-amber-700/40 rounded-r-lg">
-                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
-                        </button>
-                    </div>
-
-                    <!-- Botón Exportar PDF Mayorista -->
-                    <div class="relative flex items-center bg-brand-gold hover:bg-brand-goldDark text-slate-950 rounded-lg shadow-lg transition-all-200">
-                        <button @click="exportPdf('mayorista', true)" class="flex items-center space-x-1.5 px-3 py-2 text-xs sm:text-sm font-bold tracking-wide">
-                            <i data-lucide="sparkles" class="w-4 h-4 text-brand-red"></i>
-                            <span>PDF Mayorista</span>
-                        </button>
-                        <button @click="exportPdf('mayorista', false)" title="Previsualizar PDF Mayorista" class="px-2 py-2 border-l border-amber-500 hover:bg-amber-400 rounded-r-lg">
-                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
-                        </button>
-                    </div>
-
-                    <div class="h-6 w-px bg-neutral-800 hidden md:block"></div>
-
-                    <!-- Botón Ajuste Masivo Precios -->
-                    <button @click="showBulkPriceModal = true" title="Aumento masivo de precios (%)" class="bg-neutral-900 hover:bg-neutral-800 text-slate-200 p-2 sm:px-3 sm:py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200 border border-neutral-700">
-                        <i data-lucide="trending-up" class="w-4 h-4 text-emerald-400"></i>
-                        <span class="hidden lg:inline">Ajuste %</span>
-                    </button>
-
-                    <!-- Botón Auditoría y Control de Stock vs Ventas -->
-                    <button @click="openStockAuditModal()" title="Auditoría de Stock vs Ventas (Regularización física)" class="bg-neutral-900 hover:bg-neutral-800 text-slate-200 p-2 sm:px-3 sm:py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200 border border-neutral-700 hover:border-brand-gold">
-                        <i data-lucide="clipboard-check" class="w-4 h-4 text-brand-gold"></i>
-                        <span class="hidden lg:inline font-bold">Auditoría Stock</span>
-                    </button>
-
-                    <!-- Botón Sincronizar Local <-> Nube (Web) -->
-                    <button 
-                        @click="syncWithWeb()" 
-                        :disabled="isSyncing"
-                        :title="'Sincronizar ventas y stock con la web online (' + (lastSyncTime ? 'Última: ' + lastSyncTime : 'Pendiente') + ')'" 
-                        class="bg-neutral-900 hover:bg-neutral-800 text-slate-200 p-2 sm:px-3 sm:py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200 border border-neutral-700 disabled:opacity-60"
-                        :class="isSyncing ? 'border-amber-500/60 bg-amber-950/20 text-amber-300' : (lastSyncTime ? 'border-emerald-500/40' : '')"
-                    >
-                        <i data-lucide="cloud" class="w-4 h-4" :class="isSyncing ? 'animate-pulse text-amber-400' : 'text-sky-400'"></i>
-                        <span class="hidden md:inline font-bold" x-text="isSyncing ? 'Sincronizando...' : 'Sincronizar Web'"></span>
-                        <span class="w-2 h-2 rounded-full" :class="isSyncing ? 'bg-amber-400 animate-ping' : (lastSyncTime ? 'bg-emerald-400' : 'bg-sky-400')"></span>
-                    </button>
-
-                    <!-- Botón Configuración General -->
-                    <button @click="showSettingsModal = true" title="Configurar Catálogo y Negocio" class="bg-neutral-900 hover:bg-neutral-800 text-slate-200 p-2 sm:px-3 sm:py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200 border border-neutral-700">
-                        <i data-lucide="settings" class="w-4 h-4 text-brand-gold"></i>
-                        <span class="hidden lg:inline">Configuración</span>
-                    </button>
-
-                    <!-- Botón Importar/Exportar -->
-                    <button @click="showImportModal = true" title="Importar / Exportar Excel" class="bg-neutral-900 hover:bg-neutral-800 text-slate-200 p-2 sm:px-2.5 sm:py-2 rounded-lg text-xs font-semibold flex items-center transition-all-200 border border-neutral-700">
-                        <i data-lucide="file-spreadsheet" class="w-4 h-4 text-sky-400"></i>
-                    </button>
-
-                    <!-- Botón Nuevo Producto (si estamos en vista de productos) -->
-                    <button x-show="currentView === 'products'" @click="openNewProductModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center space-x-1 shadow-md transition-all-200">
+                <!-- Acciones Prioritarias (siempre visibles a la derecha) -->
+                <div class="flex items-center gap-2 flex-shrink-0">
+                    <!-- Botón Nuevo Producto -->
+                    <button x-show="currentView === 'products'" @click="openNewProductModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center space-x-1.5 shadow-md transition-all-200 whitespace-nowrap">
                         <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                        <span class="hidden sm:inline">Nuevo Producto</span>
+                        <span>Nuevo Producto</span>
                     </button>
 
                     <!-- Botón Cerrar Sesión Administrador -->
-                    <a href="/logout" title="Cerrar Sesión de Administrador" class="bg-rose-950/60 hover:bg-rose-900 border border-rose-800/80 text-rose-300 hover:text-white px-3 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center space-x-1.5 transition-all shadow-sm">
+                    <a href="/logout" title="Cerrar Sesión de Administrador" class="bg-rose-950/60 hover:bg-rose-900 border border-rose-800/80 text-rose-300 hover:text-white px-2.5 py-2 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition-all shadow-sm whitespace-nowrap">
                         <i data-lucide="log-out" class="w-4 h-4 text-rose-400"></i>
-                        <span class="hidden xl:inline">Salir</span>
+                        <span class="hidden sm:inline">Salir</span>
                     </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- FILA 2: Barra de Exportación PDF y Herramientas de Gestión (siempre visible y adaptable) -->
+        <div class="bg-neutral-900/70 border-t border-neutral-800/80">
+            <div class="max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+
+                    <!-- Grupo Izquierdo: Exportación PDF -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <!-- Botón Exportar PDF Minorista -->
+                        <div class="relative flex items-center bg-brand-red hover:bg-brand-redDark text-white rounded-lg shadow transition-all-200">
+                            <button @click="exportPdf('minorista', true)" class="flex items-center space-x-1.5 px-2.5 py-1.5 text-xs font-bold tracking-wide whitespace-nowrap">
+                                <i data-lucide="file-down" class="w-3.5 h-3.5 text-brand-gold"></i>
+                                <span>PDF Minorista</span>
+                            </button>
+                            <button @click="exportPdf('minorista', false)" title="Previsualizar PDF Minorista" class="px-2 py-1.5 border-l border-red-800 hover:bg-red-900 rounded-r-lg">
+                                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+
+                        <!-- Botón Exportar PDF Combinado -->
+                        <div class="relative flex items-center bg-gradient-to-r from-red-700 to-amber-600 hover:from-red-600 hover:to-amber-500 text-white rounded-lg shadow transition-all-200">
+                            <button @click="exportPdf('combinado', true)" class="flex items-center space-x-1.5 px-2.5 py-1.5 text-xs font-bold tracking-wide whitespace-nowrap" title="Descargar Catálogo con Doble Precio (Mayorista + Minorista)">
+                                <i data-lucide="layers" class="w-3.5 h-3.5 text-amber-200"></i>
+                                <span>PDF Combinado</span>
+                            </button>
+                            <button @click="exportPdf('combinado', false)" title="Previsualizar Catálogo Combinado" class="px-2 py-1.5 border-l border-amber-700/60 hover:bg-amber-700/40 rounded-r-lg">
+                                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+
+                        <!-- Botón Exportar PDF Mayorista -->
+                        <div class="relative flex items-center bg-brand-gold hover:bg-brand-goldDark text-slate-950 rounded-lg shadow transition-all-200">
+                            <button @click="exportPdf('mayorista', true)" class="flex items-center space-x-1.5 px-2.5 py-1.5 text-xs font-bold tracking-wide whitespace-nowrap">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-brand-red"></i>
+                                <span>PDF Mayorista</span>
+                            </button>
+                            <button @click="exportPdf('mayorista', false)" title="Previsualizar PDF Mayorista" class="px-2 py-1.5 border-l border-amber-500 hover:bg-amber-400 rounded-r-lg">
+                                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Grupo Derecho: Herramientas Rápidas -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <!-- Botón Ajuste Masivo Precios -->
+                        <button @click="showBulkPriceModal = true" title="Aumento masivo de precios (%)" class="bg-neutral-950 hover:bg-neutral-800 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200 border border-neutral-700 whitespace-nowrap">
+                            <i data-lucide="trending-up" class="w-3.5 h-3.5 text-emerald-400"></i>
+                            <span>Ajuste %</span>
+                        </button>
+
+                        <!-- Botón Auditoría y Control de Stock vs Ventas -->
+                        <button @click="openStockAuditModal()" title="Auditoría de Stock vs Ventas (Regularización física)" class="bg-neutral-950 hover:bg-neutral-800 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200 border border-neutral-700 hover:border-brand-gold whitespace-nowrap">
+                            <i data-lucide="clipboard-check" class="w-3.5 h-3.5 text-brand-gold"></i>
+                            <span class="font-bold">Auditoría Stock</span>
+                        </button>
+
+                        <!-- Botón Sincronizar Local <-> Nube (Web) -->
+                        <button 
+                            @click="syncWithWeb()" 
+                            :disabled="isSyncing"
+                            :title="'Sincronizar ventas y stock con la web online (' + (lastSyncTime ? 'Última: ' + lastSyncTime : 'Pendiente') + ')'" 
+                            class="bg-neutral-950 hover:bg-neutral-800 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200 border border-neutral-700 disabled:opacity-60 whitespace-nowrap"
+                            :class="isSyncing ? 'border-amber-500/60 bg-amber-950/20 text-amber-300' : (lastSyncTime ? 'border-emerald-500/40' : '')"
+                        >
+                            <i data-lucide="cloud" class="w-3.5 h-3.5" :class="isSyncing ? 'animate-pulse text-amber-400' : 'text-sky-400'"></i>
+                            <span class="font-bold" x-text="isSyncing ? 'Sincronizando...' : 'Sincronizar Web'"></span>
+                            <span class="w-2 h-2 rounded-full" :class="isSyncing ? 'bg-amber-400 animate-ping' : (lastSyncTime ? 'bg-emerald-400' : 'bg-sky-400')"></span>
+                        </button>
+
+                        <!-- Botón Importar/Exportar Excel -->
+                        <button @click="showImportModal = true" title="Importar / Exportar Excel" class="bg-neutral-950 hover:bg-neutral-800 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200 border border-neutral-700 whitespace-nowrap">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-sky-400"></i>
+                            <span>Excel</span>
+                        </button>
+
+                        <!-- Botón Configuración General -->
+                        <button @click="showSettingsModal = true" title="Configurar Catálogo y Negocio" class="bg-neutral-950 hover:bg-neutral-800 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all-200 border border-neutral-700 whitespace-nowrap">
+                            <i data-lucide="settings" class="w-3.5 h-3.5 text-brand-gold"></i>
+                            <span>Configuración</span>
+                        </button>
+                    </div>
 
                 </div>
             </div>
@@ -240,10 +253,10 @@
         <div x-show="currentView === 'products'" class="space-y-6 flex flex-col flex-1">
             
             <!-- BARRA DE FILTROS, BÚSQUEDA Y STOCK -->
-            <div class="bg-neutral-950 p-4 rounded-xl border border-neutral-800 shadow-xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+            <div class="bg-neutral-950 p-4 rounded-xl border border-neutral-800 shadow-xl flex flex-wrap items-center justify-between gap-3">
                 
                 <!-- Buscador en tiempo real -->
-                <div class="relative flex-1 max-w-md">
+                <div class="relative flex-1 min-w-[220px] max-w-md">
                     <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 transform -translate-y-1/2"></i>
                     <input 
                         type="text" 

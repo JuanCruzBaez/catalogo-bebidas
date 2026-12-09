@@ -37,6 +37,20 @@
             .replace(/^-+|-+$/g, '') || 'item';
     }
 
+    function formatMeasureText(text) {
+        if (!text) return text || '';
+        return String(text).replace(/(^|[^a-zA-Z0-9])(\d+(?:[.,]\d+)?)\s*(ml|lts|lt|l|grs|gr|g)(?![a-zA-Z])/gi, (match, prefix, numStr, unit) => {
+            const u = unit.toLowerCase();
+            if (u === 'ml') return `${prefix}${numStr} ML`;
+            if (u === 'l' || u === 'lt' || u === 'lts') {
+                const val = parseFloat(numStr.replace(',', '.'));
+                return `${prefix}${numStr} ${(!isNaN(val) && val <= 1) ? 'LT' : 'LTS'}`;
+            }
+            if (u === 'g' || u === 'gr' || u === 'grs') return `${prefix}${numStr} GR`;
+            return match;
+        });
+    }
+
     function getProductSlug(p) {
         return p.slug || `${slugifyText(`${p.name || ''} ${p.presentation || ''}`)}-${p.id}`;
     }
@@ -1323,12 +1337,22 @@ ${itemsText}`;
 
             if (confData) state.config = confData;
             if (combosData) {
-                state.combos = combosData;
+                state.combos = combosData.map(c => ({
+                    ...c,
+                    slug: c.slug || getComboSlug(c),
+                    name: formatMeasureText(c.name),
+                    description: formatMeasureText(c.description)
+                }));
                 renderCombos();
                 updateCarouselPricing();
             }
             if (prodsData) {
-                state.products = prodsData;
+                state.products = prodsData.map(p => ({
+                    ...p,
+                    slug: p.slug || getProductSlug(p),
+                    name: formatMeasureText(p.name),
+                    presentation: formatMeasureText(p.presentation)
+                }));
             }
             if (catsData) {
                 state.categories = catsData;

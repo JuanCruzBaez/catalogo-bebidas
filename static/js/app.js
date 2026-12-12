@@ -21,6 +21,24 @@ document.addEventListener('alpine:init', () => {
         showBulkPriceModal: false,
         showPdfPreviewModal: false,
         showClearDbModal: false,
+        showComboBuilderModal: false,
+        comboBuilderTab: 'form', // 'form' | 'list'
+        adminCombos: [],
+        comboListSearch: '',
+        comboComponentSearch: '',
+        isSavingCombo: false,
+        comboImageFile: null,
+        comboForm: {
+            id: null,
+            name: '',
+            description: '',
+            badge: '🔥 COMBO',
+            price: '',
+            cost_price: '',
+            regular_price: '',
+            is_active: true,
+            items: []
+        },
         newAdminPassword: '',
         
         // Estado de Sincronización Local <-> Web
@@ -2055,6 +2073,208 @@ document.addEventListener('alpine:init', () => {
                 this.$nextTick(() => {
                     if (window.lucide) lucide.createIcons();
                 });
+            }
+        },
+
+        // =========================================================================
+        // ARMADOR DE COMBOS (RECETAS + DESCUENTO AUTOMÁTICO DE STOCK INDIVIDUAL)
+        // =========================================================================
+        async openComboBuilderModal(comboToEdit = null) {
+            this.showComboBuilderModal = true;
+            if (comboToEdit) {
+                this.editAdminCombo(comboToEdit);
+            } else {
+                this.resetComboForm();
+                this.comboBuilderTab = 'form';
+            }
+            this.loadAdminCombos();
+            this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+        },
+
+        async loadAdminCombos() {
+            try {
+                const res = await fetch('/api/combos-admin');
+                if (res.ok) {
+                    this.adminCombos = await res.json();
+                }
+            } catch (e) {
+                console.error('Error cargando combos admin:', e);
+            }
+        },
+
+        resetComboForm() {
+            this.comboImageFile = null;
+            this.comboComponentSearch = '';
+            this.comboForm = {
+                id: null,
+                name: '',
+                description: '',
+                badge: '🔥 COMBO',
+                price: '',
+                cost_price: '',
+                regular_price: '',
+                is_active: true,
+                items: []
+            };
+        },
+
+        editAdminCombo(c) {
+            this.comboImageFile = null;
+            this.comboForm = {
+                id: c.id,
+                name: c.name || '',
+                description: c.description || '',
+                badge: c.badge || '🔥 COMBO',
+                price: Number(c.price || 0),
+                cost_price: c.linked_product_cost != null ? Number(c.linked_product_cost) : (c.computed_cost || ''),
+                regular_price: Number(c.regular_price || 0),
+                is_active: Boolean(c.is_active),
+                items: (c.items || []).map(it => ({
+                    product_id: it.product_id || null,
+                    qty: Number(it.qty || 1),
+                    name: it.name || '',
+                    stock: it.stock,
+                    cost_price: Number(it.cost_price || 0),
+                    price_minorista: Number(it.price_minorista || 0)
+                }))
+            };
+            this.comboBuilderTab = 'form';
+            this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+        },
+
+        filteredComboCandidateProducts() {
+            const q = (this.comboComponentSearch || '').trim().toLowerCase();
+            const source = (this.allProducts && this.allProducts.length ? this.allProducts : this.products) || [];
+            return source
+                .filter(p => String(p.category_name || '').toUpperCase() !== 'COMBOS' && p.category_id !== 19)
+                .filter(p => {
+                    if (!q) return true;
+                    return (p.name || '').toLowerCase().includes(q) || (p.presentation || '').toLowerCase().includes(q);
+                })
+                .slice(0, 40);
+        },
+
+        filteredAdminCombos() {
+            const q = (this.comboListSearch || '').trim().toLowerCase();
+            if (!q) return this.adminCombos || [];
+            return (this.adminCombos || []).filter(c =>
+                (c.name || '').toLowerCase().includes(q) ||
+                (c.description || '').toLowerCase().includes(q)
+            );
+        },
+
+        addComponentToCombo(prod) {
+            const existingIdx = this.comboForm.items.findIndex(it => it.product_id === prod.id);
+            if (existingIdx >= 0) {
+                this.comboForm.items[existingIdx].qty += 1;
+            } else {
+                this.comboForm.items.push({
+                    product_id: prod.id,
+                    qty: 1,
+                    name: `${prod.name}${prod.presentation ? ' ' + prod.presentation : ''}`.trim(),
+                    stock: prod.stock ?? 0,
+                    cost_price: Number(prod.cost_price || 0),
+                    price_minorista: Number(prod.price_minorista || 0)
+                });
+            }
+            if (!this.comboForm.name) {
+                this.comboForm.name = 'Combo ' + this.comboForm.items.map(i => (i.qty > 1 ? `${i.qty} ` : '') + i.name).join(' + ');
+            }
+            this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+        },
+
+        updateComboComponentQty(idx, delta) {
+            const item = this.comboForm.items[idx];
+            if (!item) return;
+            const next = item.qty + delta;
+            if (next <= 0) {
+                this.comboForm.items.splice(idx, 1);
+            } else {
+                item.qty = next;
+            }
+        },
+
+        removeComboComponent(idx) {
+            this.comboForm.items.splice(idx, 1);
+        },
+
+        comboComputedCost() {
+            return (this.comboForm.items || []).reduce((acc, it) => acc + (Number(it.cost_price || 0) * Number(it.qty || 1)), 0);
+        },
+
+        comboComputedRegular() {
+            return (this.comboForm.items || []).reduce((acc, it) => acc + (Number(it.price_minorista || 0) * Number(it.qty || 1)), 0);
+        },
+
+        comboComputedStock() {
+            const items = (this.comboForm.items || []).filter(it => it.product_id && it.stock != null);
+            if (!items.length) return 0;
+            return Math.min(...items.map(it => Math.floor(Number(it.stock || 0) / Math.max(1, Number(it.qty || 1)))));
+        },
+
+        comboComputedProfit() {
+            const price = Number(this.comboForm.price || 0);
+            const cost = this.comboForm.cost_price !== '' && this.comboForm.cost_price !== null
+                ? Number(this.comboForm.cost_price)
+                : this.comboComputedCost();
+            const amount = price - cost;
+            const pct = cost > 0 ? Math.round((amount / cost) * 100) : 0;
+            return { amount, pct };
+        },
+
+        async saveComboBuilder() {
+            if (!this.comboForm.name.trim()) {
+                this.showToast('Ingresá un nombre para el combo', 'error');
+                return;
+            }
+            if (!this.comboForm.items.length) {
+                this.showToast('Agregá al menos una bebida o acompañante al combo', 'error');
+                return;
+            }
+            if (!this.comboForm.price || Number(this.comboForm.price) <= 0) {
+                this.showToast('Ingresá el precio de venta del combo', 'error');
+                return;
+            }
+
+            this.isSavingCombo = true;
+            try {
+                const fd = new FormData();
+                fd.append('name', this.comboForm.name.trim());
+                fd.append('description', (this.comboForm.description || '').trim());
+                fd.append('badge', (this.comboForm.badge || '🔥 COMBO').trim());
+                fd.append('price', String(this.comboForm.price));
+                if (this.comboForm.cost_price !== '' && this.comboForm.cost_price !== null) {
+                    fd.append('cost_price', String(this.comboForm.cost_price));
+                }
+                if (this.comboForm.regular_price !== '' && this.comboForm.regular_price !== null) {
+                    fd.append('regular_price', String(this.comboForm.regular_price));
+                }
+                fd.append('is_active', this.comboForm.is_active ? '1' : '0');
+                fd.append('items', JSON.stringify(this.comboForm.items.map(it => ({
+                    product_id: it.product_id,
+                    qty: it.qty,
+                    name: it.name
+                }))));
+                if (this.comboImageFile) {
+                    fd.append('image', this.comboImageFile);
+                }
+
+                const isEdit = Boolean(this.comboForm.id);
+                const url = isEdit ? `/api/combos-admin/${this.comboForm.id}` : '/api/combos-admin';
+                const method = isEdit ? 'PUT' : 'POST';
+                const res = await fetch(url, { method, body: fd });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error || 'No se pudo guardar el combo');
+                }
+                this.showToast(isEdit ? '✅ Combo y receta actualizados' : '✅ Combo creado con descuento automático de stock', 'success');
+                await Promise.all([this.fetchProducts(), this.loadAdminCombos()]);
+                this.resetComboForm();
+                this.comboBuilderTab = 'list';
+            } catch (err) {
+                this.showToast(err.message || 'Error al guardar combo', 'error');
+            } finally {
+                this.isSavingCombo = false;
             }
         }
     }));

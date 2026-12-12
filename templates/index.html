@@ -116,6 +116,12 @@
 
                 <!-- Acciones Prioritarias (siempre visibles a la derecha) -->
                 <div class="flex items-center gap-2 flex-shrink-0">
+                    <!-- Botón Armar Combo (Bebida + Acompañantes con descuento automático de stock) -->
+                    <button @click="openComboBuilderModal()" title="Crear o editar combos con descuento automático de stock individual" class="bg-brand-gold hover:bg-brand-goldDark text-slate-950 px-3 py-2 rounded-lg text-xs sm:text-sm font-black flex items-center space-x-1.5 shadow-md transition-all-200 whitespace-nowrap">
+                        <i data-lucide="layers" class="w-4 h-4 text-brand-red"></i>
+                        <span>Armar Combo</span>
+                    </button>
+
                     <!-- Botón Nuevo Producto -->
                     <button x-show="currentView === 'products'" @click="openNewProductModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center space-x-1.5 shadow-md transition-all-200 whitespace-nowrap">
                         <i data-lucide="plus-circle" class="w-4 h-4"></i>
@@ -2816,6 +2822,238 @@
                     >
                         <i data-lucide="save" class="w-4 h-4"></i>
                         <span x-text="isSavingStockAudit ? 'Guardando...' : 'Guardar Todos los Ajustes'"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL ARMADOR DE COMBOS (BEBIDA + ACOMPAÑANTES CON DESCUENTO AUTOMÁTICO) -->
+    <!-- ========================================================================= -->
+    <div x-show="showComboBuilderModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm">
+        <div @click.away="showComboBuilderModal = false" class="bg-neutral-950 border border-neutral-800 rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+            <!-- Header Modal -->
+            <div class="px-5 py-4 border-b border-neutral-800 flex flex-wrap items-center justify-between gap-3 bg-neutral-900/60">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-xl bg-brand-gold/15 border border-brand-gold/40 flex items-center justify-center">
+                        <i data-lucide="layers" class="w-5 h-5 text-brand-gold"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-black text-white tracking-wide">Armador de Combos · Stock Automático</h3>
+                        <p class="text-[11px] text-slate-400">Cada vez que vendés un combo, el stock de cada bebida y acompañante se descuenta solo.</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="flex bg-neutral-900 p-1 rounded-xl border border-neutral-800 text-xs font-bold">
+                        <button @click="comboBuilderTab = 'form'" :class="comboBuilderTab === 'form' ? 'bg-brand-gold text-slate-950 shadow' : 'text-slate-400 hover:text-white'" class="px-3 py-1.5 rounded-lg transition-all">
+                            <span x-text="comboForm.id ? '✏️ Editando Combo' : '➕ Nuevo Combo'"></span>
+                        </button>
+                        <button @click="comboBuilderTab = 'list'; loadAdminCombos()" :class="comboBuilderTab === 'list' ? 'bg-brand-gold text-slate-950 shadow' : 'text-slate-400 hover:text-white'" class="px-3 py-1.5 rounded-lg transition-all">
+                            📋 Recetas (<span x-text="adminCombos.length"></span>)
+                        </button>
+                    </div>
+                    <button @click="showComboBuilderModal = false" class="p-2 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-slate-400 hover:text-white">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- TAB 1: FORMULARIO CREAR / EDITAR COMBO -->
+            <div x-show="comboBuilderTab === 'form'" class="flex-1 overflow-y-auto p-5 space-y-5">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <!-- Columna Izquierda: Buscador y Selector de Bebidas + Acompañantes -->
+                    <div class="lg:col-span-6 space-y-3 bg-neutral-900/50 border border-neutral-800 rounded-xl p-4">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-xs font-black uppercase tracking-wider text-brand-gold">1. Elegí las bebidas y acompañantes</h4>
+                            <span class="text-[11px] text-slate-400">Tocá para sumar al combo</span>
+                        </div>
+
+                        <div class="relative">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input
+                                type="text"
+                                x-model="comboComponentSearch"
+                                placeholder="Buscar fernet, coca, sprite, vodka, speed, cerveza..."
+                                class="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-brand-gold"
+                            >
+                        </div>
+
+                        <!-- Resultados de búsqueda -->
+                        <div class="max-h-56 overflow-y-auto divide-y divide-neutral-800/80 border border-neutral-800 rounded-lg bg-neutral-950">
+                            <template x-for="p in filteredComboCandidateProducts()" :key="p.id">
+                                <div class="px-3 py-2 flex items-center justify-between gap-2 hover:bg-neutral-900/80 transition-colors">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="text-xs font-bold text-white truncate" x-text="p.name"></div>
+                                        <div class="text-[11px] text-slate-400 flex items-center gap-2">
+                                            <span x-text="p.presentation || 'Unidad'"></span>
+                                            <span>·</span>
+                                            <span :class="(p.stock || 0) > 0 ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'" x-text="'Stock: ' + (p.stock || 0)"></span>
+                                            <span>·</span>
+                                            <span class="text-amber-300" x-text="'$' + Math.round(p.price_minorista || 0).toLocaleString('es-AR')"></span>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        @click="addComponentToCombo(p)"
+                                        class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center space-x-1 flex-shrink-0"
+                                    >
+                                        <span>+ Sumar</span>
+                                    </button>
+                                </div>
+                            </template>
+                            <div x-show="filteredComboCandidateProducts().length === 0" class="p-4 text-center text-xs text-slate-500">
+                                No se encontraron productos con esa búsqueda.
+                            </div>
+                        </div>
+
+                        <!-- Componentes agregados -->
+                        <div class="pt-2 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-slate-200">Productos incluidos en este combo (<span x-text="comboForm.items.length"></span>):</span>
+                                <span x-show="comboForm.items.length > 0" class="text-[11px] text-emerald-400 font-bold">
+                                    Stock real armable: <span x-text="comboComputedStock()"></span> combos
+                                </span>
+                            </div>
+
+                            <div x-show="comboForm.items.length === 0" class="p-4 rounded-xl border border-dashed border-neutral-700 text-center text-xs text-slate-500">
+                                Todavía no agregaste productos. Buscá arriba por ejemplo <b>Fernet Branca</b> y <b>Coca Cola 2.5</b>.
+                            </div>
+
+                            <div class="space-y-2">
+                                <template x-for="(comp, idx) in comboForm.items" :key="idx">
+                                    <div class="bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="text-xs font-bold text-white truncate" x-text="comp.name"></div>
+                                            <div class="text-[11px] text-slate-400">
+                                                Stock actual: <b class="text-emerald-400" x-text="comp.stock ?? '—'"></b>
+                                                · Costo u.: <b class="text-slate-200" x-text="'$' + Math.round(comp.cost_price || 0).toLocaleString('es-AR')"></b>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-1.5">
+                                            <button type="button" @click="updateComboComponentQty(idx, -1)" class="w-7 h-7 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-sm">−</button>
+                                            <span class="w-7 text-center text-xs font-black text-brand-gold" x-text="comp.qty + 'x'"></span>
+                                            <button type="button" @click="updateComboComponentQty(idx, 1)" class="w-7 h-7 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-sm">+</button>
+                                            <button type="button" @click="removeComboComponent(idx)" class="ml-1 p-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-rose-300" title="Quitar">
+                                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Columna Derecha: Datos comerciales, Precio, Costo y Foto -->
+                    <div class="lg:col-span-6 space-y-3.5 bg-neutral-900/50 border border-neutral-800 rounded-xl p-4">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-xs font-black uppercase tracking-wider text-brand-gold">2. Datos y Precio del Combo</h4>
+                            <button x-show="comboForm.id" type="button" @click="resetComboForm()" class="text-[11px] text-sky-400 hover:underline font-bold">+ Crear uno nuevo</button>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-300 mb-1">Nombre del Combo *</label>
+                            <input type="text" x-model="comboForm.name" placeholder="Ej: Combo Fernet Branca 1 LT + 2 Coca-Cola 2.5 LTS" class="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-gold">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-300 mb-1">Etiqueta / Badge Web</label>
+                                <input type="text" x-model="comboForm.badge" placeholder="🔥 COMBO FERNET" class="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-gold">
+                            </div>
+                            <div class="flex items-end pb-1">
+                                <label class="flex items-center space-x-2 cursor-pointer text-xs font-bold text-slate-200">
+                                    <input type="checkbox" x-model="comboForm.is_active" class="w-4 h-4 rounded accent-emerald-500">
+                                    <span>Visible en Web y Stock</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-300 mb-1">Descripción (opcional, se completa sola si la dejás vacía)</label>
+                            <input type="text" x-model="comboForm.description" placeholder="1 Fernet Branca 1 LT + 2 Coca-Cola 2.5 LTS" class="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-gold">
+                        </div>
+
+                        <!-- Resumen automático de Costo y Precios -->
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <div class="bg-neutral-950 border border-neutral-800 rounded-xl p-2.5">
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Precio Combo ($) *</label>
+                                <input type="number" step="100" x-model.number="comboForm.price" class="w-full bg-transparent text-base font-black text-brand-gold focus:outline-none">
+                            </div>
+                            <div class="bg-neutral-950 border border-neutral-800 rounded-xl p-2.5">
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Costo Total ($)</label>
+                                <input type="number" step="100" x-model.number="comboForm.cost_price" :placeholder="Math.round(comboComputedCost())" class="w-full bg-transparent text-base font-bold text-white focus:outline-none">
+                                <div class="text-[10px] text-slate-500">Auto: $<span x-text="Math.round(comboComputedCost()).toLocaleString('es-AR')"></span></div>
+                            </div>
+                            <div class="bg-neutral-950 border border-neutral-800 rounded-xl p-2.5">
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Regular (Tachado)</label>
+                                <input type="number" step="100" x-model.number="comboForm.regular_price" :placeholder="Math.round(comboComputedRegular())" class="w-full bg-transparent text-base font-bold text-slate-300 focus:outline-none">
+                                <div class="text-[10px] text-slate-500">Suma: $<span x-text="Math.round(comboComputedRegular()).toLocaleString('es-AR')"></span></div>
+                            </div>
+                        </div>
+
+                        <!-- Indicador de ganancia -->
+                        <div class="bg-emerald-950/30 border border-emerald-800/60 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs">
+                            <span class="text-slate-300">Ganancia estimada por combo:</span>
+                            <span class="font-black" :class="comboComputedProfit().amount >= 0 ? 'text-emerald-400' : 'text-rose-400'">
+                                $<span x-text="Math.round(comboComputedProfit().amount).toLocaleString('es-AR')"></span>
+                                (<span x-text="comboComputedProfit().pct + '%'"></span>)
+                            </span>
+                        </div>
+
+                        <!-- Foto del Combo -->
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-300 mb-1">Foto del Combo (opcional)</label>
+                            <input type="file" accept="image/*" @change="comboImageFile = $event.target.files[0] || null" class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-neutral-800 file:text-brand-gold hover:file:bg-neutral-700">
+                            <p class="text-[10px] text-slate-500 mt-1">Si no subís foto nueva, usa la imagen actual del combo o la de la bebida principal.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: LISTADO DE TODOS LOS COMBOS Y RECETAS -->
+            <div x-show="comboBuilderTab === 'list'" class="flex-1 overflow-y-auto p-5 space-y-3">
+                <div class="relative max-w-md">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" x-model="comboListSearch" placeholder="Buscar combo cargado..." class="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-brand-gold">
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <template x-for="c in filteredAdminCombos()" :key="c.id">
+                        <div class="bg-neutral-900/70 border border-neutral-800 rounded-xl p-3.5 flex items-start justify-between gap-3 hover:border-brand-gold/50 transition-all">
+                            <div class="min-w-0 flex-1 space-y-1.5">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-black text-white truncate" x-text="c.name"></span>
+                                    <span :class="c.is_active ? 'bg-emerald-900/60 text-emerald-300' : 'bg-neutral-800 text-slate-400'" class="text-[10px] font-bold px-1.5 py-0.5 rounded" x-text="c.is_active ? 'Activo' : 'Oculto'"></span>
+                                </div>
+                                <div class="text-xs font-bold text-brand-gold">
+                                    $<span x-text="Math.round(c.price || 0).toLocaleString('es-AR')"></span>
+                                    <span class="text-[11px] text-slate-400 font-normal ml-2" x-show="c.available_stock !== null">
+                                        · Armables: <b class="text-emerald-400" x-text="c.available_stock"></b>
+                                    </span>
+                                </div>
+                                <div class="flex flex-wrap gap-1 pt-0.5">
+                                    <template x-for="(it, idx) in (c.items || [])" :key="idx">
+                                        <span class="text-[10px] px-2 py-0.5 rounded-full border" :class="it.product_id ? 'bg-emerald-950/50 border-emerald-800 text-emerald-300' : 'bg-amber-950/50 border-amber-800 text-amber-300'" x-text="it.qty + 'x ' + it.name"></span>
+                                    </template>
+                                </div>
+                            </div>
+                            <button type="button" @click="editAdminCombo(c)" class="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-brand-gold hover:text-slate-950 text-xs font-bold text-slate-200 transition-colors flex-shrink-0">
+                                Editar
+                            </button>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Footer Modal -->
+            <div x-show="comboBuilderTab === 'form'" class="px-5 py-3.5 border-t border-neutral-800 bg-neutral-900/60 flex items-center justify-between gap-3">
+                <span class="text-[11px] text-slate-400">Al vender este combo desde Punto de Venta, se descontará automáticamente el stock de cada producto listado.</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" @click="showComboBuilderModal = false" class="px-4 py-2 rounded-xl text-xs font-bold bg-neutral-800 hover:bg-neutral-700 text-slate-200">Cancelar</button>
+                    <button type="button" @click="saveComboBuilder()" :disabled="isSavingCombo" class="px-5 py-2 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg disabled:opacity-50 flex items-center space-x-1.5">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        <span x-text="isSavingCombo ? 'Guardando...' : (comboForm.id ? 'Guardar Cambios del Combo' : 'Crear Combo Automático')"></span>
                     </button>
                 </div>
             </div>

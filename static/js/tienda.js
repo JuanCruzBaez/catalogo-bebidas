@@ -619,6 +619,7 @@
 
     function getComboTabId(c) {
         const txt = `${c.name || ''} ${c.description || ''}`.toLowerCase();
+        if (/unpalito|trago\s*listo/.test(txt)) return 'vodkas';
         if (/\bgin\b|beefeater|aconcagua|gordon|heredero/.test(txt)) return 'gin';
         if (/whisk|jack daniel|johnnie walker|\bjw\b|jameson|jaggermeister|jagermeister/.test(txt)) return 'whiskies';
         if (/vodka|skyy|smirnoff|absolut|dr\.?\s*lemon/.test(txt)) return 'vodkas';

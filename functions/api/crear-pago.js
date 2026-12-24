@@ -61,6 +61,8 @@ export async function onRequestPost(context) {
 
     // 2. Calcular subtotal minorista para determinar si califica a lista mayorista (>=$100.000)
     const WHOLESALE_THRESHOLD = 100000;
+    const ICE_PRODUCT_ID = '394';
+    const ICE_COMBO_PROMO_PRICE = 2900;
     let retailSubtotal = 0;
     const resolved = [];
 
@@ -93,6 +95,7 @@ export async function onRequestPost(context) {
         retailSubtotal += pMin * qty;
         resolved.push({
           id: `prod-${prod.id}`,
+          raw_id: String(prod.id),
           title: prod.presentation ? `${prod.name} (${prod.presentation})` : prod.name,
           description: prod.category_name || 'Bebidas 25 de Mayo',
           picture_url: prod.image_path ? `${origin}/${prod.image_path.replace(/^\/+/, '')}` : `${origin}/static/images/logo.png`,
@@ -131,14 +134,20 @@ export async function onRequestPost(context) {
       excludedPaymentTypes = [{ id: 'ticket' }, { id: 'atm' }];
     }
 
+    const hasCombo = resolved.some(it => it.is_combo);
     let subtotalEffective = 0;
     const mpItems = resolved.map(it => {
-      const unitPrice = (!it.is_combo && qualifiesWholesale) ? it.unit_price_may : it.unit_price_min;
+      let unitPrice = (!it.is_combo && qualifiesWholesale) ? it.unit_price_may : it.unit_price_min;
+      let itemTitle = it.title;
+      if (!it.is_combo && hasCombo && it.raw_id === ICE_PRODUCT_ID && ICE_COMBO_PROMO_PRICE < unitPrice) {
+        unitPrice = ICE_COMBO_PROMO_PRICE;
+        itemTitle = `${it.title} (Promo Combo)`;
+      }
       const roundedPrice = Math.round(unitPrice * 100) / 100;
       subtotalEffective += roundedPrice * it.quantity;
       return {
         id: it.id,
-        title: it.title.slice(0, 250),
+        title: itemTitle.slice(0, 250),
         description: it.description.slice(0, 250),
         picture_url: it.picture_url,
         category_id: 'food',

@@ -86,11 +86,46 @@
         }, 2600);
     }
 
+    // ----------------- PROMO HIELO CON COMBO ($2.900) -----------------
+    const ICE_PRODUCT_ID = 394;
+    const ICE_COMBO_PROMO_PRICE = 2900;
+
+    function hasComboInCart() {
+        return state.cart.some(it => it.type === 'combo' && (parseInt(it.qty || 0, 10) > 0));
+    }
+
+    function isIceProductId(id) {
+        return String(id) === String(ICE_PRODUCT_ID);
+    }
+
+    function getCartItemPricing(it, qualifiesWholesale, hasCombo) {
+        const isCombo = it.type === 'combo';
+        if (isCombo) {
+            const p = parseFloat(it.price) || 0;
+            return { unitPrice: p, retailUnit: p, baseUnit: p, isIcePromo: false, iceSavingsUnit: 0 };
+        }
+        const prod = state.products.find(p => String(p.id) === String(it.id));
+        const pMin = prod ? (parseFloat(prod.price_minorista) || 0) : (parseFloat(it.priceMinorista || it.price) || 0);
+        const pMay = prod ? (parseFloat(prod.price_mayorista) || pMin) : (parseFloat(it.priceMayorista || it.price) || pMin);
+        const baseUnit = qualifiesWholesale ? pMay : pMin;
+        if (hasCombo && isIceProductId(it.id) && ICE_COMBO_PROMO_PRICE < baseUnit) {
+            return {
+                unitPrice: ICE_COMBO_PROMO_PRICE,
+                retailUnit: pMin,
+                baseUnit,
+                isIcePromo: true,
+                iceSavingsUnit: baseUnit - ICE_COMBO_PROMO_PRICE
+            };
+        }
+        return { unitPrice: baseUnit, retailUnit: pMin, baseUnit, isIcePromo: false, iceSavingsUnit: 0 };
+    }
+
     // ----------------- CÁLCULO DE TOTALES Y MAYORISTA AUTOMÁTICO -----------------
     function getCartTotals() {
         let retailSubtotal = 0;
         let wholesaleSubtotal = 0;
         let totalItems = 0;
+        const hasCombo = hasComboInCart();
 
         state.cart.forEach(it => {
             const qty = parseInt(it.qty || 1, 10);
@@ -110,17 +145,32 @@
 
         const threshold = state.config.wholesale_threshold || 100000;
         const qualifiesWholesale = retailSubtotal >= threshold;
-        const effectiveTotal = qualifiesWholesale ? wholesaleSubtotal : retailSubtotal;
-        const savings = qualifiesWholesale ? Math.max(0, retailSubtotal - wholesaleSubtotal) : 0;
+        const wholesaleSavings = qualifiesWholesale ? Math.max(0, retailSubtotal - wholesaleSubtotal) : 0;
+
+        let effectiveTotal = 0;
+        let icePromoSavings = 0;
+        state.cart.forEach(it => {
+            const qty = parseInt(it.qty || 1, 10);
+            const pricing = getCartItemPricing(it, qualifiesWholesale, hasCombo);
+            effectiveTotal += pricing.unitPrice * qty;
+            if (pricing.isIcePromo) {
+                icePromoSavings += pricing.iceSavingsUnit * qty;
+            }
+        });
+
+        const savings = wholesaleSavings + icePromoSavings;
         const remainingForWholesale = Math.max(0, threshold - retailSubtotal);
         const progressPct = Math.min(100, Math.round((retailSubtotal / threshold) * 100));
 
         return {
             totalItems,
+            hasCombo,
             retailSubtotal,
             wholesaleSubtotal,
             qualifiesWholesale,
             effectiveTotal,
+            wholesaleSavings,
+            icePromoSavings,
             savings,
             remainingForWholesale,
             progressPct,
@@ -206,6 +256,7 @@
         const cartTotalEl = document.getElementById('cartTotal');
         const wholesaleNotice = document.getElementById('wholesaleNoticeBox');
         const cartSavingsRow = document.getElementById('cartSavingsRow');
+        const cartSavingsLabel = document.getElementById('cartSavingsLabel');
         const cartSavingsAmount = document.getElementById('cartSavingsAmount');
         const cartSurchargeRow = document.getElementById('cartSurchargeRow');
         const cartSurchargeLabel = document.getElementById('cartSurchargeLabel');
@@ -245,8 +296,17 @@
         }
 
         if (cartSavingsRow && cartSavingsAmount) {
-            if (totals.qualifiesWholesale && totals.savings > 0) {
+            if (totals.savings > 0) {
                 cartSavingsRow.style.display = 'flex';
+                if (cartSavingsLabel) {
+                    if (totals.wholesaleSavings > 0 && totals.icePromoSavings > 0) {
+                        cartSavingsLabel.textContent = '🎉 Ahorro (Mayorista + Promo Hielo)';
+                    } else if (totals.icePromoSavings > 0) {
+                        cartSavingsLabel.textContent = '🧊 Ahorro Promo Hielo con Combo';
+                    } else {
+                        cartSavingsLabel.textContent = '🎉 Ahorro Mayorista';
+                    }
+                }
                 cartSavingsAmount.textContent = '- ' + formatCurrency(totals.savings);
             } else {
                 cartSavingsRow.style.display = 'none';
@@ -312,11 +372,12 @@
         let html = '';
         state.cart.forEach((it, idx) => {
             const isCombo = it.type === 'combo';
-            const prod = !isCombo ? state.products.find(p => String(p.id) === String(it.id)) : null;
-            const pMin = prod ? prod.price_minorista : (it.priceMinorista || it.price);
-            const pMay = prod ? (prod.price_mayorista || pMin) : (it.priceMayorista || pMin);
-            const unitPrice = (!isCombo && totals.qualifiesWholesale) ? pMay : pMin;
+            const pricing = getCartItemPricing(it, totals.qualifiesWholesale, totals.hasCombo);
+            const unitPrice = pricing.unitPrice;
             const imgPath = it.image ? `${it.image.replace(/^\/+/, '')}` : 'uploads/logo.jpg';
+            const priceTagSuffix = pricing.isIcePromo
+                ? ` · <span style="color:#0284c7; font-weight:800;">Promo Combo</span> <span style="text-decoration:line-through; color:#94a3b8;">${formatCurrency(pricing.baseUnit)}</span>`
+                : ((!isCombo && totals.qualifiesWholesale) ? ' · Mayorista' : '');
 
             html += `
                 <div class="cart-item">
@@ -329,7 +390,7 @@
                         </div>
                         <div class="cart-item-sub">${it.presentation || (isCombo ? 'Bebida + Acompañante' : '')}</div>
                         <div class="cart-item-price">
-                            ${formatCurrency(unitPrice * it.qty)} <span style="color:#64748b; font-weight:600;">(${formatCurrency(unitPrice)} c/u${(!isCombo && totals.qualifiesWholesale) ? ' · Mayorista' : ''})</span>
+                            ${formatCurrency(unitPrice * it.qty)} <span style="color:#64748b; font-weight:600;">(${formatCurrency(unitPrice)} c/u${priceTagSuffix})</span>
                         </div>
                     </div>
                     <div class="cart-item-stepper">
@@ -343,6 +404,49 @@
                 </div>
             `;
         });
+
+        // Upsell automático de Bolsa de Hielo 2 KG a $2.900 al llevar cualquier combo
+        if (totals.hasCombo) {
+            const iceProd = state.products.find(p => isIceProductId(p.id));
+            const iceAvailable = !iceProd || !iceProd.is_out_of_stock;
+            const iceInCart = state.cart.find(it => it.type !== 'combo' && isIceProductId(it.id));
+            const iceImg = iceProd && iceProd.image_path ? getAbsoluteImg(iceProd.image_path) : '/uploads/prod_1796690917_bolsa-hielo-2kg.jpg';
+
+            if (iceAvailable && !iceInCart) {
+                html += `
+                    <div class="cart-ice-upsell">
+                        <div class="cart-ice-upsell-thumb">
+                            <img src="${iceImg}" onerror="this.src='uploads/logo.jpg'" alt="Bolsa de Hielo 2 KG">
+                        </div>
+                        <div class="cart-ice-upsell-body">
+                            <div class="cart-ice-upsell-badge">❄️ PROMO FIESTAS CON TU COMBO</div>
+                            <div class="cart-ice-upsell-title">¡Sumá Bolsa de Hielo 2 KG!</div>
+                            <div class="cart-ice-upsell-price">
+                                <strong>${formatCurrency(ICE_COMBO_PROMO_PRICE)}</strong>
+                                <span class="ice-old-price">$ 3.500</span>
+                                <span class="ice-save-pill">Ahorrás $ 600</span>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-add-ice-upsell" onclick="tiendaApp.addComboIceAddon()">
+                            <i class="fa-solid fa-plus"></i> Sumar
+                        </button>
+                    </div>
+                `;
+            } else if (iceInCart && totals.icePromoSavings > 0) {
+                html += `
+                    <div class="cart-ice-upsell applied">
+                        <div class="cart-ice-upsell-body">
+                            <div class="cart-ice-upsell-applied-text">
+                                🧊 <strong>¡Promo Hielo aplicada!</strong> Bolsa 2 KG a <strong>${formatCurrency(ICE_COMBO_PROMO_PRICE)} c/u</strong> (ahorrás ${formatCurrency(totals.icePromoSavings)})
+                            </div>
+                        </div>
+                        <button type="button" class="btn-add-ice-upsell subtle" onclick="tiendaApp.addComboIceAddon()">
+                            +1 Bolsa
+                        </button>
+                    </div>
+                `;
+            }
+        }
 
         container.innerHTML = html;
     }
@@ -597,6 +701,9 @@
                         <div class="combo-price-row">
                             <span class="combo-price">${formatCurrency(c.price)}</span>
                             ${c.regular_price > c.price ? `<span class="combo-regular-price">Antes: ${formatCurrency(c.regular_price)}</span>` : ''}
+                        </div>
+                        <div class="combo-ice-hint">
+                            <i class="fa-regular fa-snowflake"></i> Sumá Hielo 2 KG por <strong>$ 2.900</strong> en el carrito
                         </div>
                         <button class="btn-add-combo" onclick="tiendaApp.addComboById(${c.id})">
                             <i class="fa-solid fa-cart-plus"></i> ${inCartQty > 0 ? 'Agregar otro Combo' : 'Agregar Combo'}
@@ -963,12 +1070,10 @@
         let itemsText = '';
         state.cart.forEach(it => {
             const isCombo = it.type === 'combo';
-            const prod = !isCombo ? state.products.find(p => String(p.id) === String(it.id)) : null;
-            const pMin = prod ? prod.price_minorista : (it.priceMinorista || it.price);
-            const pMay = prod ? (prod.price_mayorista || pMin) : (it.priceMayorista || pMin);
-            const unitPrice = (!isCombo && totals.qualifiesWholesale) ? pMay : pMin;
+            const pricing = getCartItemPricing(it, totals.qualifiesWholesale, totals.hasCombo);
+            const unitPrice = pricing.unitPrice;
 
-            const prefix = isCombo ? '🔥 [COMBO] ' : '• ';
+            const prefix = isCombo ? '🔥 [COMBO] ' : (pricing.isIcePromo ? '🧊 [PROMO COMBO $2.900] ' : '• ');
             const pres = it.presentation ? ` (${it.presentation})` : '';
             itemsText += `${prefix}${it.qty}x ${it.name}${pres} — ${formatCurrency(unitPrice * it.qty)}
 `;
@@ -1000,8 +1105,12 @@
 ${itemsText}`;
         msg += `━━━━━━━━━━━━━━━━━━━━━━━━━
 `;
-        if (totals.qualifiesWholesale && totals.savings > 0) {
-            msg += `🎉 *Ahorro Mayorista aplicado: -${formatCurrency(totals.savings)}*
+        if (totals.qualifiesWholesale && totals.wholesaleSavings > 0) {
+            msg += `🎉 *Ahorro Mayorista aplicado: -${formatCurrency(totals.wholesaleSavings)}*
+`;
+        }
+        if (totals.icePromoSavings > 0) {
+            msg += `🧊 *Promo Hielo 2 KG con Combo: -${formatCurrency(totals.icePromoSavings)}*
 `;
         }
         msg += `💰 *TOTAL FINAL: ${formatCurrency(totals.effectiveTotal)}*
@@ -1499,6 +1608,7 @@ ${itemsText}`;
                     <div class="detail-prices-grid">
                         ${pricingHtml}
                     </div>
+                    ${isCombo ? `<div class="combo-ice-hint detail-ice-hint"><i class="fa-regular fa-snowflake"></i> <strong>Promo Fiestas:</strong> Sumá Bolsa de Hielo 2 KG por solo <strong>$ 2.900</strong> (Antes $ 3.500) al agregar este combo</div>` : ''}
 
                     <div class="detail-buy-row">
                         <div class="quantity-stepper">
@@ -1761,6 +1871,25 @@ ${itemsText}`;
                 qty: 1,
                 image: combo.image_path
             });
+        },
+        addComboIceAddon: function () {
+            const iceProd = state.products.find(p => isIceProductId(p.id));
+            if (iceProd && iceProd.is_out_of_stock) {
+                showToast('La Bolsa de Hielo 2 KG está sin stock en este momento', 'fa-triangle-exclamation');
+                return;
+            }
+            addToCart({
+                id: ICE_PRODUCT_ID,
+                type: 'product',
+                name: iceProd ? iceProd.name : 'BOLSA DE HIELO',
+                presentation: iceProd ? (iceProd.presentation || '2 KG') : '2 KG',
+                price: iceProd ? iceProd.price_minorista : 3500,
+                priceMinorista: iceProd ? iceProd.price_minorista : 3500,
+                priceMayorista: iceProd ? (iceProd.price_mayorista || iceProd.price_minorista) : 3500,
+                qty: 1,
+                image: iceProd ? iceProd.image_path : 'uploads/prod_1796690917_bolsa-hielo-2kg.jpg'
+            });
+            showToast('🧊 ¡Sumaste Bolsa de Hielo 2 KG a $ 2.900 con tu combo!', 'fa-snowflake');
         },
         incrementCardQty: function (id) {
             const input = document.getElementById(`qty-input-${id}`);
